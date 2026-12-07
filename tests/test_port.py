@@ -20,10 +20,10 @@ class Pyongyang2407PortTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
-    def _make_sample_bootanim(self) -> bytes:
+    def _make_sample_bootanim(self, fps: int = 8) -> bytes:
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-            zf.writestr("desc.txt", "480 854 24\np 1 0 part0\n")
+            zf.writestr("desc.txt", f"480 854 {fps}\np 1 0 part0\n")
             zf.writestr("part0/0001.png", b"\x89PNG\r\n\x1a\nFAKEPNG")
             zf.writestr("part0/0002.png", b"\x89PNG\r\n\x1a\nFAKEPNG2")
         return buf.getvalue()
@@ -66,15 +66,15 @@ class Pyongyang2407PortTests(unittest.TestCase):
             out_dir=out_dir,
         )
 
-        # Verify authentic bootanimation scaled cleanly to X6833B aspect and stored uncompressed (ZIP_STORED)
+        # Verify authentic bootanimation scaled cleanly to X6833B aspect, keeps authentic 8fps, ZIP_STORED
         self.assertEqual(report["bootanimation"]["source"], "pyongyang_2407_authentic")
-        self.assertEqual(report["bootanimation"]["orig_resolution"], "480x854@24fps")
-        self.assertEqual(report["bootanimation"]["scaled_resolution"], "1080x1922@24fps")
+        self.assertEqual(report["bootanimation"]["orig_resolution"], "480x854@8fps")
+        self.assertEqual(report["bootanimation"]["scaled_resolution"], "1080x1922@8fps")
         self.assertEqual(report["bootanimation"]["frames"], 2)
         with zipfile.ZipFile(out_dir / "bootanimation.zip", "r") as zf:
             for info in zf.infolist():
                 self.assertEqual(info.compress_type, zipfile.ZIP_STORED)
-            self.assertTrue(zf.read("desc.txt").decode("utf-8").startswith("1080 1922 24"))
+            self.assertTrue(zf.read("desc.txt").decode("utf-8").startswith("1080 1922 8"))
 
         # Verify wallpapers & audio extracted
         self.assertEqual(report["default_wallpaper"], "wallpaper_01.jpg")
@@ -94,9 +94,14 @@ class Pyongyang2407PortTests(unittest.TestCase):
         sys_root = self.root / "mnt_sys"
         (sys_root / "system" / "etc" / "init").mkdir(parents=True)
         (sys_root / "system" / "product" / "etc").mkdir(parents=True)
+        (sys_root / "system" / "product" / "media").mkdir(parents=True)
+        (sys_root / "system" / "product" / "media" / "bootanimation-dark.zip").write_bytes(b"DARK_CRDROID")
         (sys_root / "system" / "system_ext" / "etc" / "vintf").mkdir(parents=True)
         (sys_root / "system" / "build.prop").write_text("ro.build.display.id=orig\n", encoding="utf-8")
-        (sys_root / "system" / "product" / "etc" / "build.prop").write_text("ro.product.model=gsi\n", encoding="utf-8")
+        (sys_root / "system" / "product" / "etc" / "build.prop").write_text("ro.product.product.model=CrDroid GSI TrebleDroid\n", encoding="utf-8")
+        (sys_root / "system" / "system_ext" / "etc" / "build.prop").write_text(
+            "ro.product.system_ext.model=CrDroid GSI TrebleDroid\nro.config.ringtone=Orion.ogg\n", encoding="utf-8"
+        )
         (sys_root / "system" / "system_ext" / "etc" / "vintf" / "manifest.xml").write_text(
             "<manifest version=\"1.0\" type=\"framework\">\n</manifest>\n", encoding="utf-8"
         )
@@ -115,15 +120,21 @@ class Pyongyang2407PortTests(unittest.TestCase):
         patcher.patch_vintf_vndk31(sys_root, stats)
 
         self.assertTrue((sys_root / "system" / "product" / "media" / "bootanimation.zip").is_file())
+        self.assertFalse((sys_root / "system" / "product" / "media" / "bootanimation-dark.zip").exists())
+        self.assertEqual(stats["removed_competing_bootanimations"], ["system/product/media/bootanimation-dark.zip"])
         self.assertTrue((sys_root / "system" / "product" / "media" / "wallpapers" / "pyongyang_2407" / "wallpaper_01.jpg").is_file())
         self.assertTrue((sys_root / "system" / "product" / "media" / "audio" / "ringtones" / "Pyongyang_Bell.ogg").is_file())
 
         bp = (sys_root / "system" / "build.prop").read_text(encoding="utf-8")
         self.assertIn("ro.build.display.id=PYONGYANG_2407-X6833B-A17", bp)
         self.assertIn("ro.product.system.model=PYONGYANG 2407", bp)
+        self.assertIn("ro.product.product.model=PYONGYANG 2407", bp)
         self.assertIn("ro.config.ringtone=Pyongyang_Bell.ogg", bp)
         self.assertIn("ro.pyongyang2407.sanitized=true", bp)
         self.assertIn("ro.hwui.use_vulkan=true", bp)
+        sext_bp = (sys_root / "system" / "system_ext" / "etc" / "build.prop").read_text(encoding="utf-8")
+        self.assertIn("ro.product.system_ext.model=PYONGYANG 2407", sext_bp)
+        self.assertIn("ro.config.ringtone=Pyongyang_Bell.ogg", sext_bp)
 
         rc_bytes = (REPO_DIR / "patches" / "init.x6833b_pyongyang2407.rc").read_bytes()
         self.assertNotIn(b"\r\n", rc_bytes)

@@ -138,6 +138,11 @@ jobs:
             fi
             sudo getfattr -n security.selinux "$req" || true
           done
+          if [ -e "$MNT_DIR/system/product/media/bootanimation-dark.zip" ] || [ -e "$MNT_DIR/system/media/bootanimation-dark.zip" ]; then
+            sudo umount "$MNT_DIR" || true
+            echo "::error::Competing bootanimation-dark.zip remained in image!"
+            exit 1
+          fi
           INIT_CTX=$(sudo getfattr --only-values -n security.selinux "$MNT_DIR/system/bin/init" 2>/dev/null | tr -d '\0' || true)
           if [ "$INIT_CTX" != "u:object_r:init_exec:s0" ]; then
             sudo umount "$MNT_DIR" || true

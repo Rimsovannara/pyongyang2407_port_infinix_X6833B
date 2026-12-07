@@ -120,7 +120,19 @@ def install_pyongyang_media(sys_root: Path, assets_dir: Path, stats: dict) -> di
     audio_defaults: dict[str, str] = {}
     installed_bootanims: list[str] = []
 
-    # 1. Install 1080x2460 ZIP_STORED bootanimation.zip
+    # 1. Install 1080x1920 ZIP_STORED bootanimation.zip and remove any competing bootanimation-dark.zip
+    #    (crDroid 13.1 ships /system/product/media/bootanimation-dark.zip which would override
+    #    bootanimation.zip in dark theme if left behind!)
+    removed_dark_bootanims: list[str] = []
+    for dark_ba in (
+        sys_root / "system" / "product" / "media" / "bootanimation-dark.zip",
+        sys_root / "system" / "media" / "bootanimation-dark.zip",
+    ):
+        if dark_ba.exists() or dark_ba.is_symlink():
+            dark_ba.unlink()
+            removed_dark_bootanims.append(dark_ba.relative_to(sys_root).as_posix())
+    stats["removed_competing_bootanimations"] = removed_dark_bootanims
+
     bootanim_src = assets_dir / "bootanimation.zip"
     if bootanim_src.is_file():
         targets = [sys_root / "system" / "product" / "media" / "bootanimation.zip"]
@@ -194,12 +206,16 @@ def patch_props(
 ) -> None:
     sys_prop = sys_root / "system" / "build.prop"
     prod_prop = sys_root / "system" / "product" / "etc" / "build.prop"
+    sext_prop = sys_root / "system" / "system_ext" / "etc" / "build.prop"
 
     updates = {
         # Pyongyang 2407 Modernized Edition identity (vendor Infinix-X6833B props stay untouched!)
         "ro.build.display.id": "PYONGYANG_2407-X6833B-A17",
         "ro.product.system.model": "PYONGYANG 2407",
+        "ro.product.product.model": "PYONGYANG 2407",
+        "ro.product.system_ext.model": "PYONGYANG 2407",
         "ro.product.marketname": "PYONGYANG 2407 (X6833B)",
+        "ro.crdroid.display.version": "Pyongyang-2407-A17",
         "ro.pyongyang2407.edition": "X6833B-Modernized-A17",
         "ro.pyongyang2407.source": "hackerhouse-opensource/pyongyang_2407@1.3",
         "ro.pyongyang2407.sanitized": "true",
@@ -280,6 +296,15 @@ def patch_props(
     if prod_prop.exists():
         set_props(prod_prop, updates)
         patched_files.append("system/product/etc/build.prop")
+    if sext_prop.exists():
+        sext_updates = {
+            "ro.product.system_ext.model": "PYONGYANG 2407",
+            "ro.crdroid.display.version": "Pyongyang-2407-A17",
+        }
+        if audio_defaults:
+            sext_updates.update(audio_defaults)
+        set_props(sext_prop, sext_updates)
+        patched_files.append("system/system_ext/etc/build.prop")
     stats["patched_build_props"] = patched_files
     stats["build_profile"] = "performance" if performance_build else "debug"
     log(f"Patched build.props: {patched_files}")
@@ -416,12 +441,11 @@ def install_x6833b_pyongyang_overlay(
         default_wp = (assets_dir / "default_wallpaper.jpg") if assets_dir else None
         baked_default_wp = False
         if default_wp and default_wp.is_file():
-            for bucket in ("drawable-nodpi", "drawable-xxhdpi"):
-                d = res_dir / bucket
-                d.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(default_wp, d / "default_wallpaper.jpg")
+            d = res_dir / "drawable-nodpi"
+            d.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(default_wp, d / "default_wallpaper.jpg")
             baked_default_wp = True
-            log(f"Staged authentic Pyongyang 2407 default_wallpaper.jpg into RRO overlay")
+            log("Staged authentic Pyongyang 2407 default_wallpaper.jpg into drawable-nodpi RRO overlay")
 
         cmd = [
             sys.executable,

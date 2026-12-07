@@ -90,7 +90,7 @@ def modernize_bootanimation_zip(
         scale = min(target_w / orig_w, target_h / orig_h)
         new_w = max(2, int(round(orig_w * scale)) & ~1)
         new_h = max(2, int(round(orig_h * scale)) & ~1)
-        new_fps = max(15, min(60, fps))
+        new_fps = max(8, min(60, fps))
         desc_lines[0] = f"{new_w} {new_h} {new_fps}"
         new_desc = ("\n".join(desc_lines) + "\n").encode("utf-8")
 
