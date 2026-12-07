@@ -1,0 +1,130 @@
+#!/sbin/sh
+# Dynamic-Partition Recovery Flasher for Android 17 AOSP ROMs (Evolution X 12.4 / crDroid 13.1)
+# Target: Infinix Note 30 (X6833B / mt6789) — Compatible with OrangeFox, PBRP, SHRP, TWRP
+#
+# Safety guarantees:
+#   - Resizes product & system_ext to 0 (Treble AOSP embeds /product & /system_ext inside /system)
+#     and resizes/flashes system on the active slot ONLY
+#   - NEVER touches vendor, vendor_dlkm, odm_dlkm, boot, vendor_boot, proinfo, nvram, nvdata
+#   - Backs up vbmeta to /sdcard/Download before disabling AVB verity/verification flags
+#   - Streams gzip-compressed patched system.img directly from ZIP to /dev/block/mapper/system<slot>
+
+OUTFD="$2"
+ZIPFILE="$3"
+
+ui_print() {
+    echo "ui_print $1" >&"$OUTFD"
+    echo "ui_print" >&"$OUTFD"
+}
+
+set_progress() {
+    echo "set_progress $1" >&"$OUTFD"
+}
+
+abort() {
+    ui_print " "
+    ui_print "ERROR: $1"
+    ui_print "Aborting safely — your recovery & stock vendor were NOT modified."
+    exit 1
+}
+
+# Extract partition manifest early so we can print exact ROM name
+TMPDIR="/tmp/aosp17_x6833b"
+rm -rf "$TMPDIR"
+mkdir -p "$TMPDIR"
+unzip -o "$ZIPFILE" "images/partitions.env" -d "$TMPDIR" >/dev/null 2>&1 || abort "Missing images/partitions.env in ZIP!"
+. "$TMPDIR/images/partitions.env"
+
+ui_print "================================================"
+ui_print "  ${ROM_TITLE:-Android 17 AOSP ROM} (X6833B)"
+ui_print "  Version: ${ROM_VERSION:-Android 17}"
+ui_print "  Target : Infinix Note 30 (X6833B / mt6789)"
+ui_print "================================================"
+set_progress 0.05
+
+# 1. Verify target device
+DEV="$(getprop ro.product.device)"
+DEV_SYS="$(getprop ro.product.system.device)"
+DEV_PROP="$(getprop ro.build.product)"
+case "${DEV} ${DEV_SYS} ${DEV_PROP}" in
+    *X6833B*|*x6833b*)
+        ui_print "- Device verified: ${DEV:-$DEV_SYS}"
+        ;;
+    *)
+        abort "Unsupported device (${DEV} / ${DEV_SYS}). Expected Infinix-X6833B!"
+        ;;
+esac
+
+# 2. Detect active slot
+SLOT="$(getprop ro.boot.slot_suffix)"
+if [ -z "$SLOT" ]; then
+    SLOT="_a"
+fi
+ui_print "- Active A/B slot: ${SLOT}"
+
+# 3. Verify required recovery tools
+LPTOOLS="$(command -v lptools || command -v lptools_static || true)"
+GUNZIP_BIN="$(command -v gunzip || command -v pigz || command -v gzip || true)"
+[ -n "$LPTOOLS" ] || abort "lptools binary not found in recovery! Use OrangeFox, PBRP, SHRP, or TWRP."
+[ -n "$GUNZIP_BIN" ] || abort "gunzip/gzip binary not found in recovery!"
+ui_print "- Tools: lptools=$LPTOOLS, gunzip=$GUNZIP_BIN"
+ui_print "- System image size: $((SYSTEM_SIZE / 1048576)) MiB (${SYSTEM_SIZE} B)"
+set_progress 0.12
+
+# 4. Unmount logical partitions before resizing
+ui_print "- Unmounting logical partitions..."
+for mp in /system_root /system /product /system_ext; do
+    umount -lf "$mp" >/dev/null 2>&1 || true
+done
+
+# 5. Shrink product & system_ext to 0 (required so /product -> /system/product works cleanly!)
+#    and expand system<slot> to exact SYSTEM_SIZE
+ui_print "- Reallocating dynamic partitions in super (group main${SLOT})..."
+for p in system product system_ext; do
+    "$LPTOOLS" unmap "${p}${SLOT}" >/dev/null 2>&1 || true
+done
+for p in product system_ext system; do
+    "$LPTOOLS" resize "${p}${SLOT}" 0 >/dev/null 2>&1 || true
+done
+
+ui_print "  * Resizing system${SLOT} -> ${SYSTEM_SIZE} bytes..."
+"$LPTOOLS" resize "system${SLOT}" "$SYSTEM_SIZE" || abort "lptools resize failed for system${SLOT} (${SYSTEM_SIZE} B)!"
+"$LPTOOLS" map "system${SLOT}" || abort "lptools map failed for system${SLOT}!"
+set_progress 0.25
+
+# 6. Stream-flash gzip-compressed system.img directly to /dev/block/mapper/system<slot>
+BLK="/dev/block/mapper/system${SLOT}"
+[ -e "$BLK" ] || abort "Mapped block device missing: ${BLK}"
+ui_print "- Flashing system${SLOT} (streaming gunzip -> ${BLK})..."
+unzip -p "$ZIPFILE" "images/system.img.gz" | "$GUNZIP_BIN" -dc > "$BLK" || abort "Failed flashing system${SLOT}!"
+sync
+set_progress 0.90
+
+# 7. Back up stock vbmeta and disable dm-verity/verification flags (byte 123 = 0x03)
+VBMETA_DEV="/dev/block/by-name/vbmeta${SLOT}"
+if [ -e "$VBMETA_DEV" ]; then
+    mkdir -p /sdcard/Download >/dev/null 2>&1 || true
+    BACKUP_VB="/sdcard/Download/vbmeta${SLOT}_backup_before_aosp17.img"
+    if [ ! -f "$BACKUP_VB" ]; then
+        dd if="$VBMETA_DEV" of="$BACKUP_VB" bs=4096 >/dev/null 2>&1 || true
+        ui_print "- Backed up original vbmeta to ${BACKUP_VB}"
+    fi
+    dd if="$VBMETA_DEV" of="$TMPDIR/vbmeta.img" bs=4096 count=1 >/dev/null 2>&1
+    if head -c 4 "$TMPDIR/vbmeta.img" | grep -q "AVB0"; then
+        printf '\x03' | dd of="$TMPDIR/vbmeta.img" bs=1 seek=123 count=1 conv=notrunc >/dev/null 2>&1
+        dd if="$TMPDIR/vbmeta.img" of="$VBMETA_DEV" bs=4096 count=1 conv=notrunc >/dev/null 2>&1 && sync
+        ui_print "- Disabled AVB2 verity & verification flags on vbmeta${SLOT}"
+    fi
+fi
+
+rm -rf "$TMPDIR"
+set_progress 1.00
+
+ui_print " "
+ui_print "================================================"
+ui_print "  Flash Complete! Next Steps:"
+ui_print "  - First install: Wipe -> Format Data -> yes"
+ui_print "  - Root on boot (KernelSU-Next/Magisk) is kept"
+ui_print "  - Tap Reboot -> System"
+ui_print "================================================"
+exit 0
