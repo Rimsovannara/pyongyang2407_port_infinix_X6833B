@@ -29,7 +29,7 @@ SHA256: 2e269fd52d4a57318b94fced4fbdf9ec7191085af4f173dc84352d852b6a5c47
 
 ## 4-Step Install Guide
 
-**Requirements:** Unlocked bootloader, stock **Android 14 (`240703V808`)** base, and a custom recovery ([OrangeFox](https://github.com/Rimsovannara/ofox_device_infinix_X6833B/releases/tag/v2.0-A14-240703V808) · [TWRP](https://github.com/Rimsovannara/recovery_device_infinix_X6833B/releases/tag/v2.0-A14-240703V808) · [PBRP](https://github.com/Rimsovannara/pbrp_device_infinix_X6833B/releases/tag/v2.0-A14-240703V808) · [SHRP](https://github.com/Rimsovannara/shrp_device_infinix_X6833B/releases/tag/v2.0-A14-240703V808) · [Lineage](https://github.com/Rimsovannara/lineage_recovery_infinix_X6833B/releases/tag/v2.0-A14-240703V808)). Back up your data first.
+**Requirements:** Unlocked bootloader, stock **Android 14 (`240703V808`)** base, and a custom recovery (OrangeFox / TWRP / PBRP / SHRP / Lineage). Back up your data first.
 
 1. **Download** the single `r2` ZIP above.
 2. **Boot into Recovery** and **Install / Flash** the ZIP directly.
@@ -46,15 +46,4 @@ SHA256: 2e269fd52d4a57318b94fced4fbdf9ec7191085af4f173dc84352d852b6a5c47
 
 ---
 
-## Other `X6833B` ROMs & Recoveries
-
-| ROM | Download |
-| :--- | :---: |
-| [**OxygenOS 15 Global**](https://github.com/Rimsovannara/oxygenos15_port_infinix_X6833B)<br>Android 15 · `r10` · Full HW, Power key fixed | [**ZIP**](https://sourceforge.net/projects/infinix-x6833b-roms/files/OxygenOS-15/OxygenOS15-CPH2605_15.0.0.2000_EX01-X6833B-Port-r10.zip/download) |
-| [**HyperOS 4 China**](https://github.com/Rimsovannara/hyperos4_port_infinix_X6833B)<br>Android 17 · `r8` · 120 Hz, Liquid Glass | [**ZIP**](https://sourceforge.net/projects/infinix-x6833b-roms/files/HyperOS4-China/HyperOS4-OS4.0.4.0.XOJCNXM-X6833B-Experimental-Port-r8.zip/download) |
-| [**HyperOS 3 Global**](https://github.com/Rimsovannara/hyperos3_global_port_infinix_X6833B)<br>Android 16 · `r3` · Global GMS, Full HW | [**ZIP**](https://sourceforge.net/projects/infinix-x6833b-roms/files/HyperOS3-Global/HyperOS3-Global-OS3.0.308.0.WNFMIXM-X6833B-Port-r3.zip/download) |
-| [**AOSP Custom ROMs Hub**](https://github.com/Rimsovannara/aosp_roms_infinix_X6833B)<br>Android 15–17 · `r7` · 30 ROMs | [**Hub**](https://sourceforge.net/projects/infinix-x6833b-roms/files/) |
-| [**Nothing OS 5.0 Global**](https://github.com/Rimsovannara/nothingos5_port_infinix_X6833B)<br>Android 17 · `r6` · Beta (Wi-Fi only, no SIM) | [**ZIP**](https://sourceforge.net/projects/infinix-x6833b-roms/files/NothingOS-5.0/NothingOS5-C5.0-261112-1938-X6833B-Port-r6.zip/download) |
-| [**Pyongyang 2407 Modernized**](https://github.com/Rimsovannara/pyongyang2407_port_infinix_X6833B)<br>Android 17 · `r2` · crDroid + 2407 media | [**ZIP**](https://sourceforge.net/projects/infinix-x6833b-roms/files/Pyongyang-2407/Pyongyang2407-Modernized-A17-X6833B-r2.zip/download) |
-
-**A14 Recoveries:** [OrangeFox](https://github.com/Rimsovannara/ofox_device_infinix_X6833B/releases/tag/v2.0-A14-240703V808) · [TWRP](https://github.com/Rimsovannara/recovery_device_infinix_X6833B/releases/tag/v2.0-A14-240703V808) · [PBRP](https://github.com/Rimsovannara/pbrp_device_infinix_X6833B/releases/tag/v2.0-A14-240703V808) · [SHRP](https://github.com/Rimsovannara/shrp_device_infinix_X6833B/releases/tag/v2.0-A14-240703V808) · [Lineage](https://github.com/Rimsovannara/lineage_recovery_infinix_X6833B/releases/tag/v2.0-A14-240703V808)
+*Ported, maintained, and live-verified on real `X6833B` hardware by **RimSovannra**.*
